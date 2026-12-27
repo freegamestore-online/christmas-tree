@@ -48,7 +48,7 @@
   --bg: #ffffff;
 
   /* Fonts */
-  font-family: "Manrope", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  font-family: "Manrope", system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
