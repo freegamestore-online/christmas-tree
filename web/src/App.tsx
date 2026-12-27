@@ -1,5 +1,6 @@
 import { GameAuth, GameButton, GameModal, GameShell, GameTopbar, useSound } from "@freegamestore/games";
 import { useEffect, useRef, useState } from "react";
+import "./game/extras";
 import { createGame } from "./game/game";
 import { lang, words } from "./words";
 
