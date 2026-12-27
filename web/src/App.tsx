@@ -1,139 +1,157 @@
-import {
-  GameAuth,
-  GameResultScreen,
-  GameShell,
-  GameTopbar,
-  ScorePopup,
-  StartScreen,
-  useHaptics,
-  useParticles,
-  useShake,
-} from "@freegamestore/games";
-import { useRef, useState } from "react";
-import { useHighScore } from "./hooks/useHighScore";
-import { nextOrb, pointsFor, ROUNDS } from "./lib/orbs";
+import { GameAuth, GameButton, GameModal, GameShell, GameTopbar, useSound } from "@freegamestore/games";
+import { useEffect, useRef, useState } from "react";
+import { createGame } from "./game/game";
+import { lang, words } from "./words";
 
-type Phase = "start" | "play" | "done";
-
-const HOW_TO_PLAY = [
-  { heading: "Tap the orb", text: "A glowing orb appears. Tap it as fast as you can." },
-  { heading: "Be quick", text: "The faster the tap, the more points you score." },
-  { heading: `${ROUNDS} orbs`, text: "Clear them all to finish the round." },
-] as const;
-
-/**
- * Example game: tap the orb. It shows the start screen, the feel kit (particles,
- * score pop-ups, shake, haptics) and the result screen. Replace it with your game.
- */
-export default function App() {
-  const [phase, setPhase] = useState<Phase>("start");
-  const [score, setScore] = useState(0);
-  const [round, setRound] = useState(0);
-  const [orb, setOrb] = useState(nextOrb());
-  const [pops, setPops] = useState<{ id: number; points: number; x: number; y: number }[]>([]);
-  const [best, updateBest] = useHighScore("Christmas Tree-best");
-  const [isNewBest, setIsNewBest] = useState(false);
-  const shownAt = useRef(0);
-  const popId = useRef(0);
-  const areaRef = useRef<HTMLDivElement>(null);
+/** The scene is drawn on one canvas (see src/game); React holds the frame and the photo card. */
+function Stage() {
+  const frameRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const particles = useParticles(canvasRef);
-  const shake = useShake(areaRef);
-  const haptics = useHaptics();
+  const safeRef = useRef<HTMLDivElement>(null);
+  const gameRef = useRef<ReturnType<typeof createGame> | null>(null);
+  const [top, setTop] = useState(0);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const { muted } = useSound();
 
-  function start() {
-    setScore(0);
-    setRound(0);
-    setOrb(nextOrb());
-    shownAt.current = performance.now();
-    setPhase("play");
-  }
-
-  function tap() {
-    const points = pointsFor(performance.now() - shownAt.current);
-    const area = areaRef.current?.getBoundingClientRect();
-    const x = ((area?.width ?? 0) * orb.x) / 100;
-    const y = ((area?.height ?? 0) * orb.y) / 100;
-    particles.burst(x, y, ["#f59e0b", "#22c55e", "#3b82f6"], {
-      count: 18,
-      speed: [120, 320],
-      size: [3, 6],
-      life: 0.7,
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const frame = frameRef.current;
+    if (!canvas || !frame || !canvas.getContext("2d")) return;
+    const game = createGame(canvas, {
+      lang,
+      hostSound: true,
+      storage: safeStorage,
+      insets: () => {
+        const s = safeRef.current ? getComputedStyle(safeRef.current) : null;
+        const px = (v: string | undefined) => Number.parseFloat(v ?? "") || 0;
+        return { t: 0, r: px(s?.paddingRight), b: px(s?.paddingBottom), l: px(s?.paddingLeft) };
+      },
+      onPhoto: (card: HTMLCanvasElement) => setPhoto(card.toDataURL("image/jpeg", 0.92)),
     });
-    haptics.pulse(15);
-    popId.current += 1;
-    setPops((p) => [...p, { id: popId.current, points, x, y }]);
-    const total = score + points;
-    setScore(total);
-    if (round + 1 >= ROUNDS) {
-      setIsNewBest(total > best);
-      updateBest(total);
-      shake();
-      haptics.pulse([30, 40, 30]);
-      setPhase("done");
-      return;
-    }
-    setRound(round + 1);
-    setOrb(nextOrb());
-    shownAt.current = performance.now();
-  }
+    gameRef.current = game;
+    const fit = () => {
+      setTop(frame.getBoundingClientRect().top);
+      game.resize();
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(frame);
+    watch.observe(canvas);
+    document.fonts?.load('40px "Ma Shan Zheng"', "圣诞快乐").catch(() => undefined);
+    return () => {
+      watch.disconnect();
+      game.destroy();
+      gameRef.current = null;
+    };
+  }, []);
 
-  if (phase === "start") {
-    return (
-      <GameShell topbar={<GameTopbar title="Christmas Tree" score={0} />}>
-        <GameAuth />
-        <StartScreen
-          title="Christmas Tree"
-          tagline="Tap the orbs, fast."
-          howToPlay={HOW_TO_PLAY}
-          onPlay={start}
-        />
-      </GameShell>
-    );
-  }
+  useEffect(() => {
+    gameRef.current?.setMuted(muted);
+  }, [muted]);
 
   return (
-    <GameShell topbar={<GameTopbar title="Christmas Tree" showScore score={score} stats={[{ label: "Best", value: best }]} />}>
-      <GameAuth />
-      <div ref={areaRef} className="relative h-full w-full overflow-hidden">
-        <canvas
-          ref={canvasRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full"
-        />
-        {phase === "play" && (
-          <button
-            type="button"
-            aria-label={`Orb ${round + 1} of ${ROUNDS}. Tap it.`}
-            onClick={tap}
-            // dynamic: the orb moves to a random spot each round
-            style={{ left: `${orb.x}%`, top: `${orb.y}%` }}
-            className="absolute size-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent shadow-lg outline-none transition-transform active:scale-90 focus-visible:ring-4 focus-visible:ring-accent-ink motion-reduce:transition-none"
-          />
+    <div ref={frameRef} className="absolute inset-0">
+      {/* Runs to the very bottom edge, under the home indicator, so no strip shows there. */}
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label={words.scene}
+        // dynamic: starts where the topbar ends
+        style={{ top: `${top}px`, height: `calc(100% - ${top}px)` }}
+        className="fixed left-0 block w-full touch-none"
+      />
+      <div
+        ref={safeRef}
+        aria-hidden="true"
+        className="pointer-events-none invisible fixed pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]"
+      />
+      <GameModal open={photo !== null} onClose={() => setPhoto(null)} title={words.photoTitle}>
+        {photo && (
+          <div className="flex flex-col items-center gap-3">
+            <img
+              src={photo}
+              alt={words.photoAlt}
+              className="max-h-[52dvh] w-auto max-w-full rounded-lg [-webkit-touch-callout:default]"
+            />
+            <p className="m-0 text-center text-sm text-muted">{words.photoHint}</p>
+            <GameButton block onClick={() => void keepPhoto(photo)}>
+              {words.photoSave}
+            </GameButton>
+          </div>
         )}
-        {pops.map((p) => (
-          <ScorePopup
-            key={p.id}
-            points={p.points}
-            x={p.x}
-            y={p.y}
-            onDone={() => setPops((all) => all.filter((q) => q.id !== p.id))}
+      </GameModal>
+    </div>
+  );
+}
+
+/** Private windows can refuse localStorage; the tree then lasts for the visit. */
+const memory = new Map<string, string>();
+const safeStorage = {
+  getItem(key: string) {
+    try {
+      return localStorage.getItem(key) ?? memory.get(key) ?? null;
+    } catch {
+      return memory.get(key) ?? null;
+    }
+  },
+  setItem(key: string, value: string) {
+    memory.set(key, value);
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // kept in memory
+    }
+  },
+};
+
+/** Phones and iPads get the share sheet (with "Save Image"); computers get a download. */
+async function keepPhoto(url: string) {
+  const bytes = Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+  const file = new File([bytes], "christmas-tree.jpg", { type: "image/jpeg" });
+  if (navigator.maxTouchPoints > 0 && navigator.canShare?.({ files: [file] })) {
+    await navigator.share({ files: [file] }).catch(() => undefined);
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = file.name;
+  link.click();
+}
+
+export default function App() {
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, []);
+  return (
+    <GameShell
+      topbar={
+        <div className="pt-[env(safe-area-inset-top,0px)] pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)]">
+          <GameTopbar
+            title={words.title}
+            actions={<GameAuth />}
+            about={
+              <p className="m-0">
+                {words.about}{" "}
+                <a className="text-accent-ink" href="https://freegamestore.online">
+                  freegamestore.online
+                </a>
+              </p>
+            }
+            rules={
+              <ul className="m-0 flex list-none flex-col gap-4 p-0">
+                {words.rules.map((r) => (
+                  <li key={r.heading}>
+                    <strong className="block text-ink">{r.heading}</strong>
+                    <span className="text-muted">{r.text}</span>
+                  </li>
+                ))}
+              </ul>
+            }
           />
-        ))}
-      </div>
-      {phase === "done" && (
-        <GameResultScreen
-          tone="win"
-          title="Round complete"
-          message={`You cleared all ${ROUNDS} orbs.`}
-          stats={[
-            { label: "Score", value: String(score) },
-            { label: "Best", value: String(best) },
-          ]}
-          badge={isNewBest ? "New best!" : undefined}
-          action={{ label: "Play again", onClick: start }}
-        />
-      )}
+        </div>
+      }
+    >
+      <Stage />
     </GameShell>
   );
 }
