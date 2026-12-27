@@ -2,11 +2,11 @@
 import * as A from './art';
 import { createSound } from './sound';
 const { clamp, lerp, TAU, ITEMS, STRINGS, COLORS, TREES, halfWidth, inTree } = A;
-const FONT = '"PingFang SC","Noto Sans SC","Microsoft YaHei",Manrope,system-ui,sans-serif';
+const FONT = 'Manrope,"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif';
 const RED = '#c21a34', INK = '#3a1220';
 const T = {
-  zh: { ball: '彩球', light: '彩灯', top: '树顶', fig: '挂饰', floor: '树下', scene: '场景', go: '点亮', back: '继续装扮', photo: '拍照', auto: '自动绕', hint1: '点一下就挂上，也可以拖到树上', hint2: '用手指在树上画，灯就跟着绕', bin: '拖到这里收起来', clear: '全部取下来？', yes: '取下来', no: '留着', undo: '已撤销', empty: '先绕上彩灯，点亮会更美', steady: '常亮', twinkle: '闪烁', chase: '流动', full: '灯够多啦', cap: '圣诞快乐', treec: ['绿树', '雪树', '粉树', '白树'], snow: '飘雪' },
-  en: { ball: 'Baubles', light: 'Lights', top: 'Topper', fig: 'Ornaments', floor: 'Below', scene: 'Scene', go: 'Light up', back: 'Keep decorating', photo: 'Photo', auto: 'Auto', hint1: 'Tap to hang, or drag onto the tree', hint2: 'Draw on the tree to wind the lights', bin: 'Drop here to put away', clear: 'Take everything off?', yes: 'Take off', no: 'Keep', undo: 'Undone', empty: 'Add some lights first for more sparkle', steady: 'Steady', twinkle: 'Twinkle', chase: 'Chase', full: 'That is plenty of lights', cap: 'Merry Christmas', treec: ['Green', 'Snowy', 'Pink', 'White'], snow: 'Snowfall' },
+  zh: { ball: '彩球', light: '彩灯', top: '树顶', fig: '挂饰', floor: '树下', scene: '场景', go: '点亮', back: '继续装扮', photo: '拍照', auto: '自动绕', hint1: '点树上的空位就能挂，也可以拖上去', hint3: '点一下树，就放到树顶', hint4: '点树下的空地就能放', hint2: '用手指在树上画，灯就跟着绕', bin: '拖到这里收起来', clear: '全部取下来？', yes: '取下来', no: '留着', undo: '已撤销', empty: '先绕上彩灯，点亮会更美', steady: '常亮', twinkle: '闪烁', chase: '流动', full: '灯够多啦', cap: '圣诞快乐', treec: ['绿树', '雪树', '粉树', '白树'], snow: '飘雪' },
+  en: { ball: 'Baubles', light: 'Lights', top: 'Topper', fig: 'Charms', floor: 'Below', scene: 'Scene', go: 'Light up', back: 'Keep decorating', photo: 'Photo', auto: 'Auto', hint1: 'Tap the tree to hang, or drag it on', hint3: 'Tap the tree to put it on top', hint4: 'Tap the ground to place it', hint2: 'Draw on the tree to wind the lights', bin: 'Drop here to put away', clear: 'Take everything off?', yes: 'Take off', no: 'Keep', undo: 'Undone', empty: 'Add some lights first for more sparkle', steady: 'Steady', twinkle: 'Twinkle', chase: 'Chase', full: 'That is plenty of lights', cap: 'Merry Christmas', treec: ['Green', 'Snowy', 'Pink', 'White'], snow: 'Snowfall' },
 };
 const KEY = 'christmas-tree-v1';
 
@@ -24,7 +24,7 @@ export function createGame(canvas: HTMLCanvasElement, opt: any = {}) {
 
   // ---- view state
   const TABS = ['ball', 'light', 'fig', 'top', 'floor', 'scene'].filter((t) => t === 'light' || (t === 'scene' ? opt.scene !== false : Object.values(ITEMS).some((i) => i.cat === t)));
-  let tab = 'ball', color = { ball: 0, top: 1, fig: 0, floor: 0 }, strSel = 'multi', scroll = {}, sel = null, toast = null, confirm = false, hinted = { ball: 0, light: 0 };
+  let tab = 'ball', color = { ball: 0, top: 1, fig: 0, floor: 0 }, kind = { ball: 'plain', top: 'star' }, strSel = 'multi', scroll = {}, sel = null, toast = null, confirm = false, hinted = { ball: 0, light: 0 };
   let lit = 0, litGoal = 0, power = 1, show = null, drag = null, pd = null, drawing = null;
   const swing = new Map(), fall = [], fly = [], sparks = [], flakes = [];
   let ui = [], layerDirty = true, strDirty = true, bg = null, tree = null, strs = null, treeDim = null, sprites = new Map(), sprigs = [], glow = {}, pw = null;
@@ -176,7 +176,7 @@ export function createGame(canvas: HTMLCanvasElement, opt: any = {}) {
     return items(tab).map((k) => ({ k }));
   }
   function cell(o, x, y, w, h, name) {
-    const r = Math.min(w, h - 18) / 2 - 3, cx = x + w / 2, cy = y + r + 5, on = (o.str && o.str === strSel) || (o.tree && o.tree === S.tree) || (o.snow && S.snow) || (o.k && S.top && S.top.k === o.k);
+    const r = Math.min(w, h - 18) / 2 - 3, cx = x + w / 2, cy = y + r + 5, on = (o.str && o.str === strSel) || (o.tree && o.tree === S.tree) || (o.snow && S.snow) || (o.k && (tab === 'top' && S.top ? S.top.k : chosen()) === o.k);
     g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fillStyle = on ? '#ffe3e7' : '#dfe8f3'; g.fill(); if (on) { g.strokeStyle = RED; g.lineWidth = 2.5; g.stroke(); }
     if (o.k) { const b = ITEMS[o.k].box, bw = b[2] - b[0], bh = b[3] - b[1], s = (r * 1.86) / Math.max(bw, bh); put(g, o.k, color[tab], cx - (b[0] + bw / 2) * s, cy - (b[1] + bh / 2) * s, s); }
     else if (o.str) { g.save(); g.beginPath(); g.arc(cx, cy, r - 2, 0, TAU); g.clip(); g.fillStyle = '#17452f'; g.fillRect(cx - r, cy - r, r * 2, r * 2); g.translate(cx, cy); const s = r / 62; g.scale(s, s); const pts = []; for (let i = 0; i <= 24; i++) pts.push([-68 + i * 5.7, -22 + Math.sin(i / 24 * Math.PI) * 30]); A.drawString(g, o.str, pts); if (STRINGS[o.str].light) { g.globalCompositeOperation = 'lighter'; A.bulbsOf(pts).forEach(([bx, by], i) => { const c = STRINGS[o.str].cols; g.drawImage(glowOf(c[i % c.length]), bx - 34, by - 20, 68, 68); }); } g.restore(); }
@@ -188,7 +188,7 @@ export function createGame(canvas: HTMLCanvasElement, opt: any = {}) {
   const thumbs = {}; function thumb(k) { if (thumbs[k]) return thumbs[k]; const c = mk(TB.w * 0.25 | 0, TB.h * 0.25 | 0), q = c.getContext('2d'); q.scale(0.25, 0.25); q.translate(-TB.x, -TB.y); A.drawPot(q); A.drawTree(q, k); return (thumbs[k] = c); }
   const nameOf = (o) => o.k ? ITEMS[o.k].name[li] : o.str ? STRINGS[o.str].name[li] : o.auto ? tx.auto : o.name;
   function tapCell(o, x, y) {
-    if (o.k) { hinted.ball = 1; flyIn(o.k, color[tab], x, y); snd.pick(); } else if (o.str) { strSel = o.str; snd.pick(); if (sel && sel.str) { const st = S.strings.find((s) => s.id === sel.str); if (st) { snap(); st.k = o.str; strDirty = true; save(); } } else if (!hinted.light) say(tx.hint2); } else if (o.auto) wrap(strSel);
+    if (o.k) { kind[tab] = o.k; hinted.ball = 1; flyIn(o.k, color[tab], x, y); snd.pick(); } else if (o.str) { strSel = o.str; snd.pick(); if (sel && sel.str) { const st = S.strings.find((s) => s.id === sel.str); if (st) { snap(); st.k = o.str; strDirty = true; save(); } } else if (!hinted.light) say(tx.hint2); } else if (o.auto) wrap(strSel);
     else if (o.tree) { snap(); S.tree = o.tree; paintIf(); snd.pick(); save(); } else if (o.snow) { S.snow = S.snow ? 0 : 1; if (!S.snow) flakes.length = 0; snd.pick(); save(); }
   }
   function drawTray(off) {
@@ -225,7 +225,7 @@ export function createGame(canvas: HTMLCanvasElement, opt: any = {}) {
         const gw = L === 'zh' ? 92 : 116; g.globalAlpha = (1 - e) * (hist.length ? 1 : 0.55); pill('undo', x, y, 44, 44, '', undo, 0, 'undo'); g.globalAlpha = 1 - e;
         pill('clear', x + 50, y, 44, 44, '', () => { if (S.items.length || S.strings.length || S.top) confirm = true; }, 0, 'clear');
         if (land && H < 420) { if (!opt.hostSound) pill('snd', x, y + 50, 44, 44, '', mute, 0, 'sound'); pill('go', x, H - ins.b - 52, gw, 44, tx.go, lightUp, 1, 'star'); } else { pill('go', right - gw, y, gw, 44, tx.go, lightUp, 1, 'star'); if (!opt.hostSound) pill('snd', right - gw - 50, y, 44, 44, '', mute, 0, 'sound'); }
-        if (sel) selBar(); else if (!S.items.length && !S.strings.length && !S.top && !drag && !fly.length && !toast) bubble(tab === 'light' ? tx.hint2 : tx.hint1, 1);
+        if (sel) selBar(); else if (!S.items.length && !S.strings.length && !S.top && !drag && !fly.length && !toast) bubble(tab === 'light' ? tx.hint2 : tab === 'top' ? tx.hint3 : tab === 'floor' ? tx.hint4 : tx.hint1, 0);
       }
       g.restore();
     }
@@ -276,7 +276,7 @@ export function createGame(canvas: HTMLCanvasElement, opt: any = {}) {
     if (pd.u && pd.u.cell || (pd.dead && !litGoal)) {
       const out = land ? dx < -10 && Math.abs(dx) > Math.abs(dy) : dy < -10 && Math.abs(dy) > Math.abs(dx) * 0.8, c = pd.u && pd.u.cell;
       if (far < 13 && !pd.scrolling) return;
-      if (c && c.k && ((out && !pd.scrolling) || !inTray(x, y))) { drag = { k: c.k, c: color[tab], x, y: y - lift(), s: 1 }; hinted.ball = 1; snd.pick(); return; }
+      if (c && c.k && ((out && !pd.scrolling) || !inTray(x, y))) { kind[tab] = c.k; drag = { k: c.k, c: color[tab], x, y: y - lift(), s: 1 }; hinted.ball = 1; snd.pick(); return; }
       if (c && c.str && !inTray(x, y)) { strSel = c.str; pd.draw = 1; }
       if (!pd.draw) { pd.scrolling = 1; scroll[tab] = (pd.scr || 0) - (land ? dy : dx); return; }
     }
@@ -285,6 +285,14 @@ export function createGame(canvas: HTMLCanvasElement, opt: any = {}) {
     if (pd.top) { snap(); drag = { k: S.top.k, c: S.top.c, s: 1, id: 'top', top: 1, x, y: y - lift() }; snd.pick(); }
   }
   function addPt(x, y) { let [wx, wy] = toW(x, y); wy = clamp(wy, 26, 962); const m = halfWidth(wy) - 2; wx = clamp(wx, -m, m); const P = drawing.pts, l = P[P.length - 1]; if (l) { const d = Math.hypot(wx - l[0], wy - l[1]); if (d < 7) return; const n = Math.max(1, Math.round(d / 14)); const k = 0.62; for (let i = 1; i <= n; i++) { const u = i / n; P.push([lerp(l[0], lerp(l[0], wx, n === 1 ? k : 1), u), lerp(l[1], lerp(l[1], wy, n === 1 ? k : 1), u)]); } drawing.n += d; if (drawing.n > 74) { drawing.n = 0; snd.step(Math.round((1 - wy / 1000) * 12)); kick(wx, wy, 0.3); } } else P.push([wx, wy]); }
+  // the decoration a tap on the tree hangs: the one last used on this tab
+  const chosen = () => kind[tab] || (kind[tab] = Object.keys(ITEMS).find((k) => ITEMS[k].cat === tab));
+  function tapTree(x, y) {
+    if (tab === 'light' || tab === 'scene') return false; const [wx, wy] = toW(x, y), k = chosen(), c = color[tab], on = wy > -20 && wy < 985 && Math.abs(wx) < halfWidth(Math.max(wy, 1)) + 14;
+    if (tab === 'floor') { if (on && wy < 940) { flyIn(k, c, x, y); return true; } if (wy < 940 || Math.abs(wx) > 560) return false; snap(); land1(k, c, wx, wy + 50, 1); return true; }
+    if (!on) return false; hinted.ball = 1; if (tab === 'top') { if (S.top) return false; flyIn(k, c, x, y); return true; }
+    snap(); const hy = clamp(wy - 52, 26, 930), m = halfWidth(hy) - 8; hang(k, c, clamp(wx, -m, m), hy); return true;
+  }
   function up(id, x, y, cancel) {
     if (!pd || pd.id !== id) return; const p = pd; pd = null;
     if (drawing) { const d = drawing; drawing = null; if (d.pts.length > 3) { snap(); let P = d.pts; for (let r = 0; r < 2; r++) P = P.map((q, i) => i && i < P.length - 1 ? [(P[i - 1][0] + q[0] * 2 + P[i + 1][0]) / 4, (P[i - 1][1] + q[1] * 2 + P[i + 1][1]) / 4] : q); S.strings.push({ id: uid(), k: d.k, segs: [P.map((q) => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10])] }); strDirty = true; hinted.light = 1; save(); } return; }
@@ -298,7 +306,7 @@ export function createGame(canvas: HTMLCanvasElement, opt: any = {}) {
     if (cancel || p.scrolling) return;
     if (p.u) { if (p.moved && Math.hypot(x - p.x0, y - p.y0) > 24) return; if (p.u.cell) tapCell(p.u.cell, p.u.cx, p.u.cy); else p.u.fn && p.u.fn(); return; }
     if (p.dead) return; if (p.it) { sel = { id: p.it.id }; kick(p.it.x, p.it.y, 0.8); snd.place(p.it.y); return; }
-    const it = pick(x, y); if (it) { sel = { id: it.id }; snd.pick(); return; } const st = pickString(x, y); if (st) { const [a, b] = toW(x, y); sel = { str: st.id, x: a, y: b }; snd.pick(); return; }
+    const it = pick(x, y); if (it) { sel = { id: it.id }; snd.pick(); return; } if (!sel && Math.hypot(x - p.x0, y - p.y0) < 24 && tapTree(x, y)) return; const st = tab === 'light' && pickString(x, y); if (st) { const [a, b] = toW(x, y); sel = { str: st.id, x: a, y: b }; snd.pick(); return; }
     if (p.top) { swing.set('top', { a: 0.12, v: 2 }); spark(0, -80, 14); snd.top(); return; } sel = null;
   }
 
