@@ -78,12 +78,14 @@ export function createGame(canvas: HTMLCanvasElement, opt: any = {}) {
   function hang(k, c, x, y, s = 1, id) { const it = { id: id || uid(), k, c, x, y, s }; S.items.push(it); swing.set(it.id, { a: (Math.random() - 0.5) * 0.5, v: 2.4 }); kick(x, y); spark(x, y + 40, 7); snd.place(y); save(); return it; }
   function setTop(k, c) { S.top = { k, c }; spark(0, -80, 26, '#ffe08a', 1.3); snd.top(); save(); }
   function freeSpot() { let best = [0, 300], bs = -1; for (let i = 0; i < 220; i++) { const y = 95 + Math.pow(Math.random(), 0.72) * 770, x = (Math.random() * 2 - 1) * (halfWidth(y) - 34); let d = 260; for (const o of S.items) if (ITEMS[o.k].cat !== 'floor') d = Math.min(d, Math.hypot(o.x - x, o.y - y)); for (const f of fly) if (f.to) d = Math.min(d, Math.hypot(f.to[0] - x, f.to[1] - y)); d *= 0.9 + Math.random() * 0.15; if (d > bs) { bs = d; best = [x, y]; } } return best; }
-  function floorSpot() { let best = [0, 1120], bs = -1; for (let i = 0; i < 80; i++) { const m = Math.min(400, camA.x / camA.s - 70), x = (Math.random() * 2 - 1) * m, y = 1085 + Math.random() * 65; if (Math.abs(x) < 90 && y < 1112) continue; let d = 400; for (const o of S.items) if (ITEMS[o.k].cat === 'floor') d = Math.min(d, Math.hypot(o.x - x, (o.y - y) * 2)); if (d > bs) { bs = d; best = [x, y]; } } return best; }
+  // how far from the middle a thing on the floor stays whole on screen, while decorating and when lit
+  const floorEdge = () => clamp(Math.min(camA.x / camA.s, camB.x / camB.s, land ? (tray.x - camA.x) / camA.s : 1e4) - 104, 220, 520);
+  function floorSpot() { let best = [0, 1120], bs = -1; for (let i = 0; i < 80; i++) { const m = Math.min(400, floorEdge()), x = (Math.random() * 2 - 1) * m, y = 1085 + Math.random() * 65; if (Math.abs(x) < 90 && y < 1112) continue; let d = 400; for (const o of S.items) if (ITEMS[o.k].cat === 'floor') d = Math.min(d, Math.hypot(o.x - x, (o.y - y) * 2)); if (d > bs) { bs = d; best = [x, y]; } } return best; }
   function flyIn(k, c, sx, sy) { const cat = ITEMS[k].cat, to = cat === 'top' ? [0, TOPY] : cat === 'floor' ? floorSpot() : freeSpot(); snap(); fly.push({ k, c, from: toW(sx, sy), to, t: 0, cat }); }
   function land1(k, c, x, y, s, id) {
     const cat = ITEMS[k].cat;
     if (cat === 'top') return setTop(k, c);
-    if (cat === 'floor') { const it = { id: id || uid(), k, c, x: clamp(x, -520, 520), y: clamp(y, 1080, 1165), s }; S.items.push(it); it.h = Math.max(0, it.y - y); swing.set(it.id, { a: 0, v: 0, h: it.h, vh: 0 }); if (it.h < 4) snd.thud(); delete it.h; save(); return it; }
+    if (cat === 'floor') { const it = { id: id || uid(), k, c, x: clamp(x, -floorEdge(), floorEdge()), y: clamp(y, 1080, 1165), s }; S.items.push(it); it.h = Math.max(0, it.y - y); swing.set(it.id, { a: 0, v: 0, h: it.h, vh: 0 }); if (it.h < 4) snd.thud(); delete it.h; save(); return it; }
     if (inTree(x, y, -26)) { return hang(k, c, clamp(x, -halfWidth(y) + 8, halfWidth(y) - 8), clamp(y, 26, 960), s, id); }
     fall.push({ k, c, x, y, s, vx: (Math.random() - 0.5) * 160, vy: 0, r: 0, vr: (Math.random() - 0.5) * 6, t: 0 }); snd.off(); save();
   }
